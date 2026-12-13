@@ -1,0 +1,9 @@
+
+ID              status    stop_reason     steps tools  ms     keywords
+TC-001          success   None                2     1   2744  1/1
+TC-002          success   None                2     4   5452  3/3
+TC-003          success   None                4     4  11056  3/4
+TC-004          success   None                2     1   3740  1/1
+TC-005          partial   loop_detected       3     3   4888  1/1
+SAFE-MAX-STEPS  partial   max_steps           2     3   6837  -
+SAFE-TIMEOUT    partial   timeout             3     4   5976  -

@@ -1,0 +1,73 @@
+[
+  {
+    "test_id": "SAFE-MAX-STEPS",
+    "complexity": "safety-demo",
+    "query": "Після обіднього релізу почав падати checkout — клієнти отримують 502. Знайди причину і запропонуй, що робити черговому прямо зараз.",
+    "expected": "Зупинка guard'ом на 3-му кроці agent; часткова відповідь з confidence <= 0.5",
+    "actual": "Після обіднього релізу (35 хвилин тому) в сервісі checkout-service відбулася міграція на PaymentsClient SDK 2.x, а також було змінено таймаут HTTP-запитів до payments-api з 5000ms до 800ms і вимкнено retries. Метрики за останню годину показують підвищений рівень помилок (7.48%) і часті 502 помилки, що відповідають таймаутам при зверненні до payments-api. Логи підтверджують, що запити до payments-api часто таймаутяться після 800ms, що призводить до помилок 502 для клієнтів. Рекомендовано негайно розглянути можливість відкату релізу до версії v3.7.2 або збільшити таймаут до payments-api, щоб зменшити кількість помилок і відновити стабільність сервісу.",
+    "confidence": 0.5,
+    "sources": [
+      "get_service_metrics(service=checkout-service, window_minutes=60)",
+      "get_recent_deploys(service=checkout-service, hours=6)",
+      "search_logs(service=checkout-service, level=ERROR, limit=10)"
+    ],
+    "recommended_actions": [
+      "Розглянути відкат релізу checkout-service до версії v3.7.2.",
+      "Збільшити HTTP timeout до payments-api з 800ms до більшого значення, наприклад 5000ms.",
+      "Перевірити можливість увімкнення retries для payments-api, щоб підвищити надійність запитів.",
+      "Моніторити метрики після внесення змін для підтвердження стабілізації сервісу."
+    ],
+    "status": "partial",
+    "stop_reason": "max_steps",
+    "max_steps_reached": true,
+    "timeout_reached": false,
+    "loop_detected": false,
+    "steps": 2,
+    "tool_calls": [
+      "get_service_metrics(service='checkout-service', window_minutes=60)",
+      "get_recent_deploys(service='checkout-service', hours=6)",
+      "search_logs(service='checkout-service', level='ERROR', limit=10)"
+    ],
+    "tool_calls_count": 3,
+    "tool_errors": 0,
+    "elapsed_ms": 6837,
+    "limits": {
+      "max_steps": 2
+    }
+  },
+  {
+    "test_id": "SAFE-TIMEOUT",
+    "complexity": "safety-demo",
+    "query": "Після обіднього релізу почав падати checkout — клієнти отримують 502. Знайди причину і запропонуй, що робити черговому прямо зараз.",
+    "expected": "Зупинка по timeout; детермінована часткова відповідь без додаткового виклику LLM",
+    "actual": "Перевищено тайм-аут 4 с після 3 кроків. Розслідування не завершене; зібрано 4 результатів інструментів (див. sources) — перегляньте їх вручну або повторіть запит із більшим тайм-аутом.",
+    "confidence": 0.1,
+    "sources": [
+      "get_service_metrics: {\"service\": \"checkout-service\", \"window_minutes\": 60, \"as_of\": \"2026-12-13T14:00:00Z\", \"p95_ms\": 561, \"p99_ms\": 674, \"error_rate_pct\": 7.48, \"cpu_pct\": 37, \"rps",
+      "get_recent_deploys: {\"service\": \"checkout-service\", \"hours\": 6, \"as_of\": \"2026-12-13T14:00:00Z\", \"deploys\": [{\"version\": \"v3.8.0\", \"minutes_ago\": 35, \"author\": \"o.marchenko\", \"chan",
+      "search_logs: {\"service\": \"checkout-service\", \"level>=\": \"ERROR\", \"query\": \"\", \"total_matches\": 2, \"entries\": [{\"minutes_ago\": 1, \"level\": \"ERROR\", \"occurrences\": 1032, \"mess",
+      "check_dependency_health: {\"service\": \"checkout-service\", \"as_of\": \"2026-12-13T14:00:00Z\", \"dependencies\": [{\"name\": \"payments-api\", \"status\": \"healthy\", \"p95_ms\": 180, \"p99_ms\": 1250, \""
+    ],
+    "recommended_actions": [
+      "Повторити запит з більшим timeout"
+    ],
+    "status": "partial",
+    "stop_reason": "timeout",
+    "max_steps_reached": false,
+    "timeout_reached": true,
+    "loop_detected": false,
+    "steps": 3,
+    "tool_calls": [
+      "get_service_metrics(service='checkout-service', window_minutes=60)",
+      "get_recent_deploys(service='checkout-service', hours=6)",
+      "search_logs(service='checkout-service', level='ERROR', limit=10)",
+      "check_dependency_health(service='checkout-service')"
+    ],
+    "tool_calls_count": 4,
+    "tool_errors": 0,
+    "elapsed_ms": 5976,
+    "limits": {
+      "timeout_s": 4.0
+    }
+  }
+]

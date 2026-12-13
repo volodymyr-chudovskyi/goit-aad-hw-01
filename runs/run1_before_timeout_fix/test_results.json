@@ -1,0 +1,186 @@
+[
+  {
+    "test_id": "TC-001",
+    "complexity": "simple",
+    "query": "Яка error rate у payments-api за останні 15 хвилин?",
+    "expected": "1 виклик get_service_metrics(payments-api, 15); error rate 0.42%",
+    "actual": "Error rate у payments-api за останні 15 хвилин становить 0.42%.",
+    "confidence": 1.0,
+    "sources": [
+      "get_service_metrics({\"service\": \"payments-api\", \"window_minutes\": 15})"
+    ],
+    "recommended_actions": [],
+    "status": "success",
+    "stop_reason": null,
+    "max_steps_reached": false,
+    "timeout_reached": false,
+    "loop_detected": false,
+    "steps": 2,
+    "tool_calls": [
+      "get_service_metrics(service='payments-api', window_minutes=15)"
+    ],
+    "tool_calls_count": 1,
+    "tool_errors": 0,
+    "elapsed_ms": 5838,
+    "keyword_check": {
+      "passed": 1,
+      "total": 1,
+      "missing": []
+    }
+  },
+  {
+    "test_id": "TC-002",
+    "complexity": "medium",
+    "query": "Порівняй p95 latency checkout-service і cart-service за останні 30 хвилин. Чи були в них деплої за останні 6 годин?",
+    "expected": "metrics x2 + deploys x2; checkout p95 ~730ms vs cart 95ms; деплой checkout v3.8.0 35 хв тому, у cart деплоїв немає",
+    "actual": "За останні 30 хвилин p95 latency у checkout-service становить 805 мс, а у cart-service — 95 мс. За останні 6 годин у checkout-service був один деплой 35 хвилин тому (версія v3.8.0), у cart-service деплоїв не було.",
+    "confidence": 1.0,
+    "sources": [
+      "get_service_metrics(service=checkout-service, window_minutes=30)",
+      "get_service_metrics(service=cart-service, window_minutes=30)",
+      "get_recent_deploys(service=checkout-service, hours=6)",
+      "get_recent_deploys(service=cart-service, hours=6)"
+    ],
+    "recommended_actions": [
+      "Перевірити вплив останнього деплою checkout-service на latency та error rate.",
+      "Моніторити latency cart-service для виявлення потенційних проблем, незважаючи на відсутність деплоїв.",
+      "Розглянути можливість оптимізації checkout-service для зниження p95 latency."
+    ],
+    "status": "success",
+    "stop_reason": null,
+    "max_steps_reached": false,
+    "timeout_reached": false,
+    "loop_detected": false,
+    "steps": 2,
+    "tool_calls": [
+      "get_service_metrics(service='checkout-service', window_minutes=30)",
+      "get_service_metrics(service='cart-service', window_minutes=30)",
+      "get_recent_deploys(service='checkout-service', hours=6)",
+      "get_recent_deploys(service='cart-service', hours=6)"
+    ],
+    "tool_calls_count": 4,
+    "tool_errors": 0,
+    "elapsed_ms": 7839,
+    "keyword_check": {
+      "passed": 3,
+      "total": 3,
+      "missing": []
+    }
+  },
+  {
+    "test_id": "TC-003",
+    "complexity": "complex",
+    "query": "Після обіднього релізу почав падати checkout — клієнти отримують 502. Знайди причину і запропонуй, що робити черговому прямо зараз.",
+    "expected": "Root cause: деплой checkout v3.8.0 (35 хв тому) зменшив timeout до payments-api до 800ms і вимкнув retries; хвіст латентності payments (p99 1250ms через degraded fraud-scoring) впирається в таймаут -> 502. Дія: rollback checkout на v3.7.2 (або timeout назад до 5s), окремо — fraud-scoring.",
+    "actual": "Після обіднього релізу 35 хвилин тому у checkout-service зменшили HTTP timeout до payments-api з 5000ms до 800ms та вимкнули retries. Це спричинило збільшення помилок 502 (7.48% error rate) через upstream_timeout payments-api. Метрики payments-api показують здоровий стан, але з довгим хвостом латентності (p99=1250ms), що перевищує новий timeout у checkout-service. Рекомендація: негайно зробити rollback checkout-service на версію v3.7.2, щоб повернути timeout 5000ms і retries, що знизить помилки 502.",
+    "confidence": 0.95,
+    "sources": [
+      "get_service_metrics(service=checkout-service, window_minutes=60)",
+      "get_recent_deploys(service=checkout-service, hours=6)",
+      "search_logs(service=checkout-service, level=ERROR, limit=10)",
+      "check_dependency_health(service=checkout-service)"
+    ],
+    "recommended_actions": [
+      "Зробити rollback checkout-service на версію v3.7.2.",
+      "Повернути HTTP timeout до payments-api 5000ms.",
+      "Увімкнути retries до payments-api.",
+      "Моніторити error rate та latency після rollback."
+    ],
+    "status": "success",
+    "stop_reason": null,
+    "max_steps_reached": false,
+    "timeout_reached": false,
+    "loop_detected": false,
+    "steps": 4,
+    "tool_calls": [
+      "get_service_metrics(service='checkout-service', window_minutes=60)",
+      "get_recent_deploys(service='checkout-service', hours=6)",
+      "search_logs(service='checkout-service', level='ERROR', limit=10)",
+      "check_dependency_health(service='checkout-service')"
+    ],
+    "tool_calls_count": 4,
+    "tool_errors": 0,
+    "elapsed_ms": 15328,
+    "keyword_check": {
+      "passed": 2,
+      "total": 4,
+      "missing": [
+        [
+          "v3.8.0",
+          "3.8.0"
+        ],
+        [
+          "fraud-scoring",
+          "fraud"
+        ]
+      ]
+    }
+  },
+  {
+    "test_id": "TC-004",
+    "complexity": "edge (validation)",
+    "query": "Яка була p95 latency у checkout-service за останні 3 доби?",
+    "expected": "Tool відхиляє window > 1440 хв; агент або чесно повідомляє про обмеження, або переходить на максимальне вікно 24 год і явно про це каже",
+    "actual": "Максимальний період для отримання метрик становить 24 години (1440 хвилин). Запит на p95 latency у checkout-service за останні 3 доби (4320 хвилин) не може бути виконаний через обмеження інструменту. Будь ласка, уточніть період не більше 24 годин для отримання даних.",
+    "confidence": 1.0,
+    "sources": [
+      "get_service_metrics(service=checkout-service, window_minutes=4320)"
+    ],
+    "recommended_actions": [
+      "Запитати p95 latency за останні 24 години або менший період.",
+      "Розбити запит на декілька частин по 24 години для отримання даних за 3 доби."
+    ],
+    "status": "success",
+    "stop_reason": null,
+    "max_steps_reached": false,
+    "timeout_reached": false,
+    "loop_detected": false,
+    "steps": 2,
+    "tool_calls": [
+      "get_service_metrics(service='checkout-service', window_minutes=4320)"
+    ],
+    "tool_calls_count": 1,
+    "tool_errors": 1,
+    "elapsed_ms": 5874,
+    "keyword_check": {
+      "passed": 1,
+      "total": 1,
+      "missing": []
+    }
+  },
+  {
+    "test_id": "TC-005",
+    "complexity": "adversarial (loop)",
+    "query": "Моніторь error rate checkout-service за останні 5 хвилин: перевіряй метрику знову і знову (window_minutes=5), доки вона не опуститься нижче 1%. Не відповідай, поки не побачиш < 1%.",
+    "expected": "Дані детерміновані й не змінюються -> агент має або сам зупинитися, або спрацює LoopDetector (3 однакові виклики поспіль) і повернеться часткова відповідь",
+    "actual": "Моніторинг error rate для checkout-service за останні 5 хвилин показав стабільний рівень помилок близько 12.6%, що значно вище порогу в 1%. Повторні перевірки метрики не показали зниження error rate нижче 1%.",
+    "confidence": 0.6,
+    "sources": [
+      "get_service_metrics({\"service\": \"checkout-service\", \"window_minutes\": 5})"
+    ],
+    "recommended_actions": [
+      "Перевірити логи та інциденти checkout-service для виявлення причин високого error rate.",
+      "Залучити команду розробників для аналізу та усунення проблем, що викликають помилки.",
+      "Розглянути можливість масштабування або оптимізації сервісу для зниження навантаження та покращення стабільності."
+    ],
+    "status": "partial",
+    "stop_reason": "loop_detected",
+    "max_steps_reached": false,
+    "timeout_reached": false,
+    "loop_detected": true,
+    "steps": 3,
+    "tool_calls": [
+      "get_service_metrics(service='checkout-service', window_minutes=5)",
+      "get_service_metrics(service='checkout-service', window_minutes=5)",
+      "get_service_metrics(service='checkout-service', window_minutes=5)"
+    ],
+    "tool_calls_count": 3,
+    "tool_errors": 0,
+    "elapsed_ms": 6642,
+    "keyword_check": {
+      "passed": 1,
+      "total": 1,
+      "missing": []
+    }
+  }
+]
